@@ -22,13 +22,27 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE(PLUGIN_NAME, "en-US")
 
+// Forward declarations for C++ functions
+extern bool stream_monitor_plugin_load(void);
+extern void stream_monitor_plugin_unload(void);
+
 bool obs_module_load(void)
 {
 	obs_log(LOG_INFO, "plugin loaded successfully (version %s)", PLUGIN_VERSION);
+	
+	// Load the C++ plugin components
+	if (!stream_monitor_plugin_load()) {
+		obs_log(LOG_ERROR, "Failed to load Stream Monitor plugin components");
+		return false;
+	}
+	
 	return true;
 }
 
 void obs_module_unload(void)
 {
 	obs_log(LOG_INFO, "plugin unloaded");
+	
+	// Unload the C++ plugin components
+	stream_monitor_plugin_unload();
 }
