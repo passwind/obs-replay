@@ -1,45 +1,57 @@
 #pragma once
 
-#include <QOpenGLWidget>
+#include <QWidget>
 #include <QTimer>
+#include <QImage>
 #include <obs.h>
+#include <graphics/graphics.h>
 
-class OverlayManager;
 class QPainter;
+class OverlayManager;
 
-/**
- * OpenGL widget for rendering OBS video output with overlays
- * Displays the current Program scene with custom overlay content
- */
-class VideoPreviewWidget : public QOpenGLWidget {
+class VideoPreviewWidget : public QWidget {
     Q_OBJECT
-    
+
 public:
     explicit VideoPreviewWidget(QWidget* parent = nullptr);
     ~VideoPreviewWidget();
-    
+
     void setOverlayManager(OverlayManager* manager);
     void setRefreshRate(int fps);
-    
+
 public slots:
     void refreshVideo();
-    
+
 protected:
-    void initializeGL() override;
-    void paintGL() override;
-    void resizeGL(int width, int height) override;
     void paintEvent(QPaintEvent* event) override;
-    
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
+    void renderOverlays(QPainter* painter);
+    obs_source_t* getCurrentProgramSource();
+    void updateVideoInfo();
+    
+    // Video capture methods
+    void initializeVideoCapture();
+    void cleanupVideoCapture();
+    bool captureVideoFrame();
+    void convertFrameToQImage();
+
     OverlayManager* overlay_manager;
     QTimer* refresh_timer;
     obs_source_t* program_source;
+    
+    // Video dimensions
     uint32_t display_width;
     uint32_t display_height;
-    bool gl_initialized;
     
-    void renderVideoSource();
-    void renderOverlays();
-    obs_source_t* getCurrentProgramSource();
-    void updateVideoInfo();
+    // Video capture resources
+    gs_texrender_t* texrender;
+    gs_stagesurf_t* stagesurf;
+    QImage current_frame;
+    bool frame_ready;
+    
+    // Capture dimensions
+    uint32_t capture_width;
+    uint32_t capture_height;
 };
