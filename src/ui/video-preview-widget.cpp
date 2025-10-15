@@ -160,8 +160,8 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     // Set viewport to match display size
     gs_set_viewport(0, 0, cx, cy);
     
-    // Set up orthographic projection
-    gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+    // Set up orthographic projection (flip Y coordinate for proper orientation)
+    gs_ortho(0.0f, (float)cx, (float)cy, 0.0f, -100.0f, 100.0f);
     
     // Clear the background
     vec4 clear_color;
