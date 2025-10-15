@@ -164,8 +164,8 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     // Set viewport to match display size
     gs_set_viewport(0, 0, cx, cy);
     
-    // Set up orthographic projection (flip Y coordinate for proper orientation)
-    gs_ortho(0.0f, (float)cx, (float)cy, 0.0f, -100.0f, 100.0f);
+    // Set up orthographic projection (standard coordinate system)
+    gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
     
     // Clear the background
     vec4 clear_color;
@@ -177,37 +177,16 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     uint32_t source_height = obs_source_get_height(source);
     
     if (source_width > 0 && source_height > 0) {
-        // Calculate scaling to fill the display while maintaining aspect ratio
-        float widget_aspect = (float)cx / (float)cy;
-        float source_aspect = (float)source_width / (float)source_height;
-        
-        float scale_x, scale_y;
-        uint32_t render_width, render_height;
-        uint32_t offset_x = 0, offset_y = 0;
-        
-        if (source_aspect > widget_aspect) {
-            // Source is wider than widget - fit to width, center vertically
-            scale_x = scale_y = (float)cx / (float)source_width;
-            render_width = cx;
-            render_height = (uint32_t)((float)source_height * scale_y);
-            offset_y = (cy - render_height) / 2;
-        } else {
-            // Source is taller than widget - fit to height, center horizontally
-            scale_x = scale_y = (float)cy / (float)source_height;
-            render_width = (uint32_t)((float)source_width * scale_x);
-            render_height = cy;
-            offset_x = (cx - render_width) / 2;
-        }
+        // Calculate scaling to fill the entire widget area
+        float scale_x = (float)cx / (float)source_width;
+        float scale_y = (float)cy / (float)source_height;
         
         qDebug() << "VideoPreviewWidget: Source" << source_width << "x" << source_height 
                  << "Widget" << cx << "x" << cy 
-                 << "Render" << render_width << "x" << render_height
-                 << "Offset" << offset_x << "," << offset_y
-                 << "Scale" << scale_x;
+                 << "Scale X:" << scale_x << "Scale Y:" << scale_y;
         
-        // Set up transformation matrix
+        // Set up transformation matrix to fill entire widget
         gs_matrix_push();
-        gs_matrix_translate3f((float)offset_x, (float)offset_y, 0.0f);
         gs_matrix_scale3f(scale_x, scale_y, 1.0f);
         
         // Render the source
