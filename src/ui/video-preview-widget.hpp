@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QWidget>
-#include <QTimer>
-#include <QImage>
-#include <QMutex>
-#include <obs.h>
-#include <graphics/graphics.h>
+#include <cstdint>
+#include <QtWidgets/QWidget>
 
 class OverlayManager;
 class QPainter;
+class QTimer;
 
 class VideoPreviewWidget : public QWidget {
     Q_OBJECT
@@ -39,7 +36,7 @@ private:
     void renderScene(uint32_t cx, uint32_t cy);
     
     // Helper functions
-    obs_source_t* getCurrentProgramSource();
+    struct obs_source* getCurrentProgramSource();
     void updateVideoInfo();
     void renderOverlays(QPainter* painter);
 
@@ -48,11 +45,12 @@ private:
     QTimer* refresh_timer;
     
     // OBS display
-    obs_display_t* obs_display;
+    struct obs_display* obs_display;
     bool display_created;
+    bool shutting_down;
     
     // Video source
-    obs_source_t* program_source;
+    struct obs_source* program_source;
     
     // Display properties
     uint32_t display_width;

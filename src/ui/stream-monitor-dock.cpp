@@ -3,6 +3,8 @@
 #include "overlay-manager.hpp"
 #include "config-dialog.hpp"
 #include <obs-frontend-api.h>
+#include <obs-module.h>
+#include "../plugin-support.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -19,6 +21,7 @@ StreamMonitorDock::StreamMonitorDock(QWidget* parent)
     , config_dialog(nullptr)
     , central_widget(nullptr)
     , status_timer(new QTimer(this)) {
+    obs_log(LOG_INFO, "[obs-replay] StreamMonitorDock ctor this=%p", (void*)this);
     
     setupUI();
     setupConnections();
@@ -29,6 +32,7 @@ StreamMonitorDock::StreamMonitorDock(QWidget* parent)
 }
 
 StreamMonitorDock::~StreamMonitorDock() {
+    obs_log(LOG_INFO, "[obs-replay] StreamMonitorDock dtor this=%p, video_widget=%p, overlay_manager=%p", (void*)this, (void*)video_widget, (void*)overlay_manager);
     if (config_dialog) {
         config_dialog->deleteLater();
     }
@@ -36,15 +40,19 @@ StreamMonitorDock::~StreamMonitorDock() {
     if (status_timer) {
         status_timer->stop();
     }
+    obs_log(LOG_INFO, "[obs-replay] StreamMonitorDock dtor finished");
 }
 
 void StreamMonitorDock::shutdown() {
+    obs_log(LOG_INFO, "[obs-replay] StreamMonitorDock::shutdown this=%p, status_timer=%p, video_widget=%p", (void*)this, (void*)status_timer, (void*)video_widget);
     if (status_timer) {
         status_timer->stop();
     }
     if (video_widget) {
+        obs_log(LOG_INFO, "[obs-replay] Calling VideoPreviewWidget::shutdown() from Dock");
         video_widget->shutdown();
     }
+    obs_log(LOG_INFO, "[obs-replay] StreamMonitorDock::shutdown completed");
 }
 
 void StreamMonitorDock::setupUI() {

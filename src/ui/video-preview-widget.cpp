@@ -2,6 +2,10 @@
 #include "overlay-manager.hpp"
 #include "../stream-monitor-plugin.hpp"
 #include <obs-frontend-api.h>
+#include <obs.h>
+#include <graphics/graphics.h>
+#include <obs-module.h>
+#include "../plugin-support.h"
 #include <QTimer>
 #include <QPainter>
 #include <QResizeEvent>
@@ -178,7 +182,7 @@ void VideoPreviewWidget::drawCallback(void* param, uint32_t cx, uint32_t cy) {
 
 void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     // Get current program source
-    obs_source_t* source = program_source;
+    struct obs_source* source = program_source;
     if (!source) {
         qDebug() << "VideoPreviewWidget: No program source available";
         return;
@@ -367,9 +371,10 @@ void VideoPreviewWidget::renderOverlays(QPainter* painter) {
     // Implementation depends on OverlayManager
 }
 
-obs_source_t* VideoPreviewWidget::getCurrentProgramSource() {
+struct obs_source* VideoPreviewWidget::getCurrentProgramSource() {
     // Get the current program source from OBS
     if (StreamMonitorPlugin::isQuitting()) {
+        obs_log(LOG_INFO, "[obs-replay] VideoPreviewWidget: Skipping getCurrentProgramSource due to quitting");
         return nullptr;
     }
     return obs_frontend_get_current_scene();
