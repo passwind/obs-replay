@@ -31,6 +31,13 @@ bool StreamMonitorPlugin::isQuitting() {
 void StreamMonitorPlugin::frontendEventCallback(obs_frontend_event event, void* /*param*/) {
     if (event == OBS_FRONTEND_EVENT_EXIT) {
         s_quitting = true;
+        obs_log(LOG_INFO, "Stream Monitor: frontend EXIT event received; marking quitting=true");
+        // Optionally deregister immediately to avoid further callbacks
+        if (s_event_callback_registered) {
+            obs_frontend_remove_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
+            s_event_callback_registered = false;
+            obs_log(LOG_INFO, "Stream Monitor: frontend event callback removed at EXIT event");
+        }
     }
 }
 
@@ -50,6 +57,7 @@ bool StreamMonitorPlugin::load() {
     // Observe frontend events to detect shutdown
     obs_frontend_add_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
     s_event_callback_registered = true;
+    obs_log(LOG_INFO, "Stream Monitor: frontend event callback registered");
     
     obs_log(LOG_INFO, "Stream Monitor Dock plugin loaded successfully");
     return true;
@@ -62,6 +70,7 @@ void StreamMonitorPlugin::unload() {
     if (!s_quitting && s_event_callback_registered) {
         obs_frontend_remove_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
         s_event_callback_registered = false;
+        obs_log(LOG_INFO, "Stream Monitor: frontend event callback removed at unload");
     }
     
     if (dock_widget) {
