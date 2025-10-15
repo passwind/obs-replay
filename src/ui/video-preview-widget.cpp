@@ -290,7 +290,18 @@ void VideoPreviewWidget::resizeEvent(QResizeEvent* event) {
 void VideoPreviewWidget::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     
-    qDebug() << "VideoPreviewWidget: showEvent called, widget size:" << size();
+    qDebug() << "VideoPreviewWidget: showEvent called";
+    qDebug() << "  Widget size:" << size();
+    qDebug() << "  Widget geometry:" << geometry();
+    qDebug() << "  Widget rect:" << rect();
+    qDebug() << "  Widget minimum size:" << minimumSize();
+    qDebug() << "  Widget maximum size:" << maximumSize();
+    qDebug() << "  Widget size policy:" << sizePolicy().horizontalPolicy() << sizePolicy().verticalPolicy();
+    
+    if (parentWidget()) {
+        qDebug() << "  Parent size:" << parentWidget()->size();
+        qDebug() << "  Parent geometry:" << parentWidget()->geometry();
+    }
     
     // Create display when widget becomes visible
     createDisplay();
