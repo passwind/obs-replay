@@ -69,6 +69,17 @@ VideoPreviewWidget::~VideoPreviewWidget() {
     }
 }
 
+void VideoPreviewWidget::shutdown() {
+    if (refresh_timer) {
+        refresh_timer->stop();
+    }
+    destroyDisplay();
+    if (program_source) {
+        obs_source_release(program_source);
+        program_source = nullptr;
+    }
+}
+
 void VideoPreviewWidget::createDisplay() {
     if (display_created || obs_display) {
         qDebug() << "VideoPreviewWidget: Display already created, skipping";

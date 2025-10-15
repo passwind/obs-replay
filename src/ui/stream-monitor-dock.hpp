@@ -21,6 +21,7 @@ class StreamMonitorDock : public QDockWidget {
 public:
     explicit StreamMonitorDock(QWidget* parent = nullptr);
     ~StreamMonitorDock();
+    void shutdown();
     
 private slots:
     void onConfigButtonClicked();

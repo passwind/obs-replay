@@ -16,6 +16,8 @@ class VideoPreviewWidget : public QWidget {
 public:
     explicit VideoPreviewWidget(QWidget* parent = nullptr);
     ~VideoPreviewWidget();
+    // Proactive cleanup to be called during OBS EXIT before Qt event loop stops
+    void shutdown();
 
     void setOverlayManager(OverlayManager* manager);
     void setRefreshRate(int fps);

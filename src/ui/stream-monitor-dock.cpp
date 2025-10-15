@@ -38,6 +38,15 @@ StreamMonitorDock::~StreamMonitorDock() {
     }
 }
 
+void StreamMonitorDock::shutdown() {
+    if (status_timer) {
+        status_timer->stop();
+    }
+    if (video_widget) {
+        video_widget->shutdown();
+    }
+}
+
 void StreamMonitorDock::setupUI() {
     // Create central widget
     central_widget = new QWidget();

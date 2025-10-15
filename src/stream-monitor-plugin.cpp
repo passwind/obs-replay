@@ -38,6 +38,10 @@ void StreamMonitorPlugin::frontendEventCallback(obs_frontend_event event, void* 
             s_event_callback_registered = false;
             obs_log(LOG_INFO, "Stream Monitor: frontend event callback removed at EXIT event");
         }
+        // Proactively shutdown dock and video resources before OBS tears down graphics/UI
+        if (s_instance && s_instance->dock_widget) {
+            s_instance->dock_widget->shutdown();
+        }
     }
 }
 
@@ -74,7 +78,9 @@ void StreamMonitorPlugin::unload() {
     }
     
     if (dock_widget) {
-        dock_widget->deleteLater();
+        // Ensure resources are freed synchronously
+        dock_widget->shutdown();
+        delete dock_widget;
         dock_widget = nullptr;
     }
     
