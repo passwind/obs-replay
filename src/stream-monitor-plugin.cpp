@@ -8,6 +8,7 @@
 #include "plugin-support.h"
 
 StreamMonitorPlugin* StreamMonitorPlugin::s_instance = nullptr;
+bool StreamMonitorPlugin::s_quitting = false;
 
 // C interface functions for plugin-main.c
 extern "C" {
@@ -20,6 +21,16 @@ StreamMonitorPlugin* StreamMonitorPlugin::instance() {
         s_instance = new StreamMonitorPlugin();
     }
     return s_instance;
+}
+
+bool StreamMonitorPlugin::isQuitting() {
+    return s_quitting;
+}
+
+void StreamMonitorPlugin::frontendEventCallback(obs_frontend_event event, void* /*param*/) {
+    if (event == OBS_FRONTEND_EVENT_EXIT) {
+        s_quitting = true;
+    }
 }
 
 bool StreamMonitorPlugin::load() {
@@ -35,12 +46,18 @@ bool StreamMonitorPlugin::load() {
                                 obs_module_text("StreamMonitor.DockTitle"),
                                 dock_widget);
     
+    // Observe frontend events to detect shutdown
+    obs_frontend_add_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
+    
     obs_log(LOG_INFO, "Stream Monitor Dock plugin loaded successfully");
     return true;
 }
 
 void StreamMonitorPlugin::unload() {
     obs_log(LOG_INFO, "Unloading Stream Monitor Dock plugin");
+    
+    // Unregister event callback
+    obs_frontend_remove_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
     
     if (dock_widget) {
         dock_widget->deleteLater();

@@ -18,11 +18,16 @@ public:
     void unload();
     
     StreamMonitorDock* getDock() const { return dock_widget; }
+
+    // Frontend shutdown state
+    static bool isQuitting();
+    static void frontendEventCallback(obs_frontend_event event, void* param);
     
 private:
     StreamMonitorPlugin() = default;
     ~StreamMonitorPlugin() = default;
     
     static StreamMonitorPlugin* s_instance;
+    static bool s_quitting;
     StreamMonitorDock* dock_widget = nullptr;
 };

@@ -3,6 +3,7 @@
 #include <util/config-file.h>
 #include <QPainter>
 #include <QFontMetrics>
+#include "stream-monitor-plugin.hpp"
 
 #include "moc_overlay-manager.cpp"
 
@@ -14,6 +15,10 @@ OverlayManager::OverlayManager(QObject* parent)
 }
 
 OverlayManager::~OverlayManager() {
+    // Avoid frontend API calls during OBS shutdown
+    if (StreamMonitorPlugin::isQuitting()) {
+        return;
+    }
     saveConfig();
 }
 
