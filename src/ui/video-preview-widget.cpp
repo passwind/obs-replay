@@ -177,17 +177,30 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     uint32_t source_height = obs_source_get_height(source);
     
     if (source_width > 0 && source_height > 0) {
-        // Calculate scaling to fill the entire widget area
+        // Calculate scaling to fit the widget while maintaining aspect ratio
         float scale_x = (float)cx / (float)source_width;
         float scale_y = (float)cy / (float)source_height;
         
+        // Use the smaller scale to maintain aspect ratio
+        float scale = std::min(scale_x, scale_y);
+        
+        // Calculate the actual rendered size
+        float rendered_width = (float)source_width * scale;
+        float rendered_height = (float)source_height * scale;
+        
+        // Calculate offsets to center the video
+        float offset_x = ((float)cx - rendered_width) / 2.0f;
+        float offset_y = ((float)cy - rendered_height) / 2.0f;
+        
         qDebug() << "VideoPreviewWidget: Source" << source_width << "x" << source_height 
                  << "Widget" << cx << "x" << cy 
-                 << "Scale X:" << scale_x << "Scale Y:" << scale_y;
+                 << "Scale:" << scale << "Rendered:" << rendered_width << "x" << rendered_height
+                 << "Offset:" << offset_x << "," << offset_y;
         
-        // Set up transformation matrix to fill entire widget
+        // Set up transformation matrix with scaling and centering
         gs_matrix_push();
-        gs_matrix_scale3f(scale_x, scale_y, 1.0f);
+        gs_matrix_translate3f(offset_x, offset_y, 0.0f);
+        gs_matrix_scale3f(scale, scale, 1.0f);
         
         // Render the source
         obs_source_video_render(source);
