@@ -3,11 +3,12 @@
 #include <QWidget>
 #include <QTimer>
 #include <QImage>
+#include <QMutex>
 #include <obs.h>
 #include <graphics/graphics.h>
 
-class QPainter;
 class OverlayManager;
+class QPainter;
 
 class VideoPreviewWidget : public QWidget {
     Q_OBJECT
@@ -18,40 +19,40 @@ public:
 
     void setOverlayManager(OverlayManager* manager);
     void setRefreshRate(int fps);
-
-public slots:
     void refreshVideo();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+
+private slots:
 
 private:
-    void renderOverlays(QPainter* painter);
+    // OBS display management
+    void createDisplay();
+    void destroyDisplay();
+    static void drawCallback(void* param, uint32_t cx, uint32_t cy);
+    void renderScene(uint32_t cx, uint32_t cy);
+    
+    // Helper functions
     obs_source_t* getCurrentProgramSource();
     void updateVideoInfo();
-    
-    // Video capture methods
-    void initializeVideoCapture();
-    void cleanupVideoCapture();
-    bool captureVideoFrame();
-    void convertFrameToQImage();
+    void renderOverlays(QPainter* painter);
 
+    // UI components
     OverlayManager* overlay_manager;
     QTimer* refresh_timer;
+    
+    // OBS display
+    obs_display_t* obs_display;
+    bool display_created;
+    
+    // Video source
     obs_source_t* program_source;
     
-    // Video dimensions
+    // Display properties
     uint32_t display_width;
     uint32_t display_height;
-    
-    // Video capture resources
-    gs_texrender_t* texrender;
-    gs_stagesurf_t* stagesurf;
-    QImage current_frame;
-    bool frame_ready;
-    
-    // Capture dimensions
-    uint32_t capture_width;
-    uint32_t capture_height;
 };

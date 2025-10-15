@@ -4,33 +4,52 @@
 #include <QTimer>
 #include <QPainter>
 #include <QResizeEvent>
+#include <QMutexLocker>
+#include <QDebug>
+
+#ifdef __APPLE__
+#include <objc/objc.h>
+#include <objc/runtime.h>
+#endif
 
 VideoPreviewWidget::VideoPreviewWidget(QWidget* parent)
     : QWidget(parent)
     , overlay_manager(nullptr)
     , refresh_timer(new QTimer(this))
+    , obs_display(nullptr)
+    , display_created(false)
     , program_source(nullptr)
     , display_width(1920)
-    , display_height(1080)
-    , texrender(nullptr)
-    , stagesurf(nullptr)
-    , frame_ready(false)
-    , capture_width(1920)
-    , capture_height(1080) {
+    , display_height(1080) {
     
-    // Set up refresh timer
-    refresh_timer->setInterval(33); // ~30 FPS
+    qDebug() << "VideoPreviewWidget: Constructor called";
+    
+    // Set up refresh timer for source updates
+    refresh_timer->setInterval(100); // Check for source changes every 100ms
     connect(refresh_timer, &QTimer::timeout, this, &VideoPreviewWidget::refreshVideo);
     refresh_timer->start();
     
     // Set minimum size
     setMinimumSize(320, 180);
     
+    // Set size policy to expand and fill available space
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    
     // Enable automatic background filling
     setAutoFillBackground(true);
     
-    // Initialize video capture
-    initializeVideoCapture();
+    // Set background color to black
+    QPalette palette = this->palette();
+    palette.setColor(QPalette::Window, Qt::black);
+    setPalette(palette);
+    
+    // Set widget attributes for proper native rendering
+    setAttribute(Qt::WA_NativeWindow, true);
+    setAttribute(Qt::WA_PaintOnScreen, true);
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
+    
+    // Set focus policy to accept focus
+    setFocusPolicy(Qt::StrongFocus);
 }
 
 VideoPreviewWidget::~VideoPreviewWidget() {
@@ -38,7 +57,7 @@ VideoPreviewWidget::~VideoPreviewWidget() {
         refresh_timer->stop();
     }
     
-    cleanupVideoCapture();
+    destroyDisplay();
     
     if (program_source) {
         obs_source_release(program_source);
@@ -46,32 +65,155 @@ VideoPreviewWidget::~VideoPreviewWidget() {
     }
 }
 
-void VideoPreviewWidget::initializeVideoCapture() {
-    obs_enter_graphics();
+void VideoPreviewWidget::createDisplay() {
+    if (display_created || obs_display) {
+        qDebug() << "VideoPreviewWidget: Display already created, skipping";
+        return;
+    }
     
-    // Create texture render target
-    texrender = gs_texrender_create(GS_BGRA, GS_ZS_NONE);
+    qDebug() << "VideoPreviewWidget: Creating display with size" << width() << "x" << height();
     
-    // Create staging surface for reading pixels
-    stagesurf = gs_stagesurface_create(capture_width, capture_height, GS_BGRA);
+    // Ensure widget is visible and has a valid size
+    if (width() <= 0 || height() <= 0) {
+        qDebug() << "VideoPreviewWidget: Invalid widget size, delaying display creation";
+        return;
+    }
     
-    obs_leave_graphics();
+    // Set up graphics initialization data
+    struct gs_init_data init_data = {};
+    init_data.cx = width();
+    init_data.cy = height();
+    init_data.num_backbuffers = 2;
+    init_data.format = GS_BGRA;
+    init_data.zsformat = GS_ZS_NONE;
+    init_data.adapter = 0;
+    
+#ifdef __APPLE__
+    // On macOS, we need to get the NSView properly
+    // Make sure the widget has a native window
+    if (!testAttribute(Qt::WA_WState_Created)) {
+        create();
+    }
+    
+    WId window_id = winId();
+    
+    if (!window_id) {
+        qDebug() << "VideoPreviewWidget: Failed to get window ID";
+        return;
+    }
+    
+    qDebug() << "VideoPreviewWidget: Got window ID:" << window_id;
+    init_data.window.view = (id)window_id;
+#elif defined(_WIN32)
+    WId window_id = winId();
+    init_data.window.hwnd = reinterpret_cast<HWND>(window_id);
+#else
+    WId window_id = winId();
+    init_data.window.id = window_id;
+    init_data.window.display = nullptr;
+#endif
+    
+    // Create the OBS display
+    qDebug() << "VideoPreviewWidget: Calling obs_display_create";
+    obs_display = obs_display_create(&init_data, 0x000000); // Black background
+    
+    if (obs_display) {
+        qDebug() << "VideoPreviewWidget: Display created successfully";
+        // Add draw callback
+        obs_display_add_draw_callback(obs_display, drawCallback, this);
+        display_created = true;
+    } else {
+        qDebug() << "VideoPreviewWidget: Failed to create OBS display";
+    }
 }
 
-void VideoPreviewWidget::cleanupVideoCapture() {
-    obs_enter_graphics();
-    
-    if (texrender) {
-        gs_texrender_destroy(texrender);
-        texrender = nullptr;
+void VideoPreviewWidget::destroyDisplay() {
+    if (obs_display) {
+        obs_display_remove_draw_callback(obs_display, drawCallback, this);
+        obs_display_destroy(obs_display);
+        obs_display = nullptr;
+    }
+    display_created = false;
+}
+
+void VideoPreviewWidget::drawCallback(void* param, uint32_t cx, uint32_t cy) {
+    VideoPreviewWidget* widget = static_cast<VideoPreviewWidget*>(param);
+    if (widget) {
+        widget->renderScene(cx, cy);
+    }
+}
+
+void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
+    // Get current program source
+    obs_source_t* source = getCurrentProgramSource();
+    if (!source) {
+        qDebug() << "VideoPreviewWidget: No program source available";
+        return;
     }
     
-    if (stagesurf) {
-        gs_stagesurface_destroy(stagesurf);
-        stagesurf = nullptr;
+    qDebug() << "VideoPreviewWidget: Rendering scene with size" << cx << "x" << cy;
+    
+    // Set up viewport
+    gs_viewport_push();
+    gs_projection_push();
+    
+    // Set viewport to match display size
+    gs_set_viewport(0, 0, cx, cy);
+    
+    // Set up orthographic projection
+    gs_ortho(0.0f, (float)cx, 0.0f, (float)cy, -100.0f, 100.0f);
+    
+    // Clear the background
+    vec4 clear_color;
+    vec4_set(&clear_color, 0.0f, 0.0f, 0.0f, 1.0f);
+    gs_clear(GS_CLEAR_COLOR, &clear_color, 0.0f, 0);
+    
+    // Get source dimensions
+    uint32_t source_width = obs_source_get_width(source);
+    uint32_t source_height = obs_source_get_height(source);
+    
+    if (source_width > 0 && source_height > 0) {
+        // Calculate scaling to fill the display while maintaining aspect ratio
+        float widget_aspect = (float)cx / (float)cy;
+        float source_aspect = (float)source_width / (float)source_height;
+        
+        float scale_x, scale_y;
+        uint32_t render_width, render_height;
+        uint32_t offset_x = 0, offset_y = 0;
+        
+        if (source_aspect > widget_aspect) {
+            // Source is wider than widget - fit to width, center vertically
+            scale_x = scale_y = (float)cx / (float)source_width;
+            render_width = cx;
+            render_height = (uint32_t)((float)source_height * scale_y);
+            offset_y = (cy - render_height) / 2;
+        } else {
+            // Source is taller than widget - fit to height, center horizontally
+            scale_x = scale_y = (float)cy / (float)source_height;
+            render_width = (uint32_t)((float)source_width * scale_x);
+            render_height = cy;
+            offset_x = (cx - render_width) / 2;
+        }
+        
+        qDebug() << "VideoPreviewWidget: Source" << source_width << "x" << source_height 
+                 << "Widget" << cx << "x" << cy 
+                 << "Render" << render_width << "x" << render_height
+                 << "Offset" << offset_x << "," << offset_y
+                 << "Scale" << scale_x;
+        
+        // Set up transformation matrix
+        gs_matrix_push();
+        gs_matrix_translate3f((float)offset_x, (float)offset_y, 0.0f);
+        gs_matrix_scale3f(scale_x, scale_y, 1.0f);
+        
+        // Render the source
+        obs_source_video_render(source);
+        
+        gs_matrix_pop();
     }
     
-    obs_leave_graphics();
+    gs_projection_pop();
+    gs_viewport_pop();
 }
 
 void VideoPreviewWidget::setOverlayManager(OverlayManager* manager) {
@@ -102,151 +244,19 @@ void VideoPreviewWidget::refreshVideo() {
     }
     
     updateVideoInfo();
-    
-    // Capture video frame
-    if (program_source && captureVideoFrame()) {
-        convertFrameToQImage();
-    }
-    
-    update();
-}
-
-bool VideoPreviewWidget::captureVideoFrame() {
-    if (!program_source || !texrender || !stagesurf) {
-        return false;
-    }
-    
-    obs_enter_graphics();
-    
-    // Begin rendering to texture
-    if (!gs_texrender_begin(texrender, capture_width, capture_height)) {
-        obs_leave_graphics();
-        return false;
-    }
-    
-    // Clear the render target
-    struct vec4 clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
-    gs_clear(GS_CLEAR_COLOR, &clear_color, 0.0f, 0);
-    
-    // Set up viewport
-    gs_set_viewport(0, 0, capture_width, capture_height);
-    
-    // Render the source
-    obs_source_video_render(program_source);
-    
-    // End rendering
-    gs_texrender_end(texrender);
-    
-    // Get the rendered texture
-    gs_texture_t* tex = gs_texrender_get_texture(texrender);
-    if (tex) {
-        // Copy texture to staging surface for CPU access
-        gs_stage_texture(stagesurf, tex);
-    }
-    
-    obs_leave_graphics();
-    
-    return tex != nullptr;
-}
-
-void VideoPreviewWidget::convertFrameToQImage() {
-    if (!stagesurf) {
-        return;
-    }
-    
-    obs_enter_graphics();
-    
-    uint8_t* data;
-    uint32_t linesize;
-    
-    if (gs_stagesurface_map(stagesurf, &data, &linesize)) {
-        // Create QImage from the pixel data
-        // OBS uses BGRA format, Qt expects RGBA, so we need to convert
-        current_frame = QImage(capture_width, capture_height, QImage::Format_ARGB32);
-        
-        for (uint32_t y = 0; y < capture_height; y++) {
-            uint8_t* src_line = data + (y * linesize);
-            QRgb* dst_line = reinterpret_cast<QRgb*>(current_frame.scanLine(y));
-            
-            for (uint32_t x = 0; x < capture_width; x++) {
-                uint8_t b = src_line[x * 4 + 0];
-                uint8_t g = src_line[x * 4 + 1];
-                uint8_t r = src_line[x * 4 + 2];
-                uint8_t a = src_line[x * 4 + 3];
-                
-                dst_line[x] = qRgba(r, g, b, a);
-            }
-        }
-        
-        frame_ready = true;
-        gs_stagesurface_unmap(stagesurf);
-    }
-    
-    obs_leave_graphics();
 }
 
 void VideoPreviewWidget::paintEvent(QPaintEvent* event) {
+    // The OBS display handles rendering, but we can still draw overlays here if needed
     QPainter painter(this);
     
-    // Fill background with black
+    // Fill background with black in case display isn't ready
     painter.fillRect(event->rect(), Qt::black);
     
-    // Render video frame if available
-    if (frame_ready && !current_frame.isNull()) {
-        // Calculate aspect ratio preserving dimensions
-        int widget_width = width();
-        int widget_height = height();
-        float video_aspect = (float)current_frame.width() / (float)current_frame.height();
-        float widget_aspect = (float)widget_width / (float)widget_height;
-        
-        int render_width, render_height;
-        int offset_x = 0, offset_y = 0;
-        
-        if (video_aspect > widget_aspect) {
-            // Video is wider than widget
-            render_width = widget_width;
-            render_height = (int)(widget_width / video_aspect);
-            offset_y = (widget_height - render_height) / 2;
-        } else {
-            // Video is taller than widget
-            render_height = widget_height;
-            render_width = (int)(widget_height * video_aspect);
-            offset_x = (widget_width - render_width) / 2;
-        }
-        
-        // Draw the video frame
-        QRect video_rect(offset_x, offset_y, render_width, render_height);
-        painter.drawImage(video_rect, current_frame);
-    } else if (program_source) {
-        // Draw placeholder while waiting for frame
-        int widget_width = width();
-        int widget_height = height();
-        float video_aspect = (float)display_width / (float)display_height;
-        float widget_aspect = (float)widget_width / (float)widget_height;
-        
-        int render_width, render_height;
-        int offset_x = 0, offset_y = 0;
-        
-        if (video_aspect > widget_aspect) {
-            render_width = widget_width;
-            render_height = (int)(widget_width / video_aspect);
-            offset_y = (widget_height - render_height) / 2;
-        } else {
-            render_height = widget_height;
-            render_width = (int)(widget_height * video_aspect);
-            offset_x = (widget_width - render_width) / 2;
-        }
-        
-        QRect video_rect(offset_x, offset_y, render_width, render_height);
-        painter.fillRect(video_rect, QColor(64, 64, 64)); // Dark gray placeholder
-        
-        // Draw border
-        painter.setPen(QPen(Qt::white, 1));
-        painter.drawRect(video_rect);
-        
-        // Draw text indicating this is loading
+    // Draw status text if display isn't created
+    if (!display_created) {
         painter.setPen(Qt::white);
-        painter.drawText(video_rect, Qt::AlignCenter, "Loading Video...");
+        painter.drawText(rect(), Qt::AlignCenter, "Initializing video display...");
     }
     
     // Render overlays
@@ -260,47 +270,66 @@ void VideoPreviewWidget::resizeEvent(QResizeEvent* event) {
     display_width = event->size().width();
     display_height = event->size().height();
     
-    // Update video info when size changes
-    updateVideoInfo();
+    qDebug() << "VideoPreviewWidget: Resize event - new size:" << display_width << "x" << display_height;
+    
+    // Resize the OBS display if it exists
+    if (obs_display) {
+        qDebug() << "VideoPreviewWidget: Resizing OBS display to" << display_width << "x" << display_height;
+        obs_display_resize(obs_display, display_width, display_height);
+        
+        // Force a refresh after resize
+        QTimer::singleShot(10, this, [this]() {
+            if (obs_display) {
+                // Trigger a redraw
+                update();
+            }
+        });
+    }
+}
+
+void VideoPreviewWidget::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    
+    qDebug() << "VideoPreviewWidget: showEvent called, widget size:" << size();
+    
+    // Create display when widget becomes visible
+    createDisplay();
+}
+
+void VideoPreviewWidget::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    
+    // Optionally destroy display when widget is hidden to save resources
+    // destroyDisplay();
 }
 
 void VideoPreviewWidget::renderOverlays(QPainter* painter) {
+    Q_UNUSED(painter);  // Suppress unused parameter warning
+    
     if (!overlay_manager) {
         return;
     }
     
-    overlay_manager->renderOverlays(painter, size());
+    // Render overlays on top of video
+    // Implementation depends on OverlayManager
 }
 
 obs_source_t* VideoPreviewWidget::getCurrentProgramSource() {
-    obs_source_t* source = obs_frontend_get_current_scene();
-    if (!source) {
-        return nullptr;
-    }
-    
-    if (!obs_source_active(source)) {
-        obs_source_release(source);
-        return nullptr;
-    }
-    
-    return source;
+    // Get the current program source from OBS
+    return obs_frontend_get_current_scene();
 }
 
 void VideoPreviewWidget::updateVideoInfo() {
-    struct obs_video_info ovi;
-    if (obs_get_video_info(&ovi)) {
-        // Update capture dimensions if they changed
-        if (capture_width != ovi.base_width || capture_height != ovi.base_height) {
-            capture_width = ovi.base_width;
-            capture_height = ovi.base_height;
-            
-            // Recreate capture resources with new dimensions
-            cleanupVideoCapture();
-            initializeVideoCapture();
-            frame_ready = false; // Reset frame state
-        }
-        
-        display_width = ovi.base_width;
-        display_height = ovi.base_height;
+    if (!program_source) {
+        return;
+    }
+    
+    // Update video dimensions from source
+    uint32_t width = obs_source_get_width(program_source);
+    uint32_t height = obs_source_get_height(program_source);
+    
+    if (width > 0 && height > 0) {
+        display_width = width;
+        display_height = height;
     }
 }
