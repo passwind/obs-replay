@@ -29,5 +29,6 @@ private:
     
     static StreamMonitorPlugin* s_instance;
     static bool s_quitting;
+    static bool s_event_callback_registered;
     StreamMonitorDock* dock_widget = nullptr;
 };

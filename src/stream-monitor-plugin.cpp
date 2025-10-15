@@ -9,6 +9,7 @@
 
 StreamMonitorPlugin* StreamMonitorPlugin::s_instance = nullptr;
 bool StreamMonitorPlugin::s_quitting = false;
+bool StreamMonitorPlugin::s_event_callback_registered = false;
 
 // C interface functions for plugin-main.c
 extern "C" {
@@ -48,6 +49,7 @@ bool StreamMonitorPlugin::load() {
     
     // Observe frontend events to detect shutdown
     obs_frontend_add_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
+    s_event_callback_registered = true;
     
     obs_log(LOG_INFO, "Stream Monitor Dock plugin loaded successfully");
     return true;
@@ -57,7 +59,10 @@ void StreamMonitorPlugin::unload() {
     obs_log(LOG_INFO, "Unloading Stream Monitor Dock plugin");
     
     // Unregister event callback
-    obs_frontend_remove_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
+    if (!s_quitting && s_event_callback_registered) {
+        obs_frontend_remove_event_callback(StreamMonitorPlugin::frontendEventCallback, nullptr);
+        s_event_callback_registered = false;
+    }
     
     if (dock_widget) {
         dock_widget->deleteLater();
