@@ -71,18 +71,22 @@ void VideoPreviewWidget::createDisplay() {
         return;
     }
     
-    qDebug() << "VideoPreviewWidget: Creating display with size" << width() << "x" << height();
+    // Update display dimensions to match current widget size
+    display_width = width();
+    display_height = height();
+    
+    qDebug() << "VideoPreviewWidget: Creating display with size" << display_width << "x" << display_height;
     
     // Ensure widget is visible and has a valid size
-    if (width() <= 0 || height() <= 0) {
+    if (display_width <= 0 || display_height <= 0) {
         qDebug() << "VideoPreviewWidget: Invalid widget size, delaying display creation";
         return;
     }
     
     // Set up graphics initialization data
     struct gs_init_data init_data = {};
-    init_data.cx = width();
-    init_data.cy = height();
+    init_data.cx = display_width;
+    init_data.cy = display_height;
     init_data.num_backbuffers = 2;
     init_data.format = GS_BGRA;
     init_data.zsformat = GS_ZS_NONE;
