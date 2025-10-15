@@ -6,6 +6,9 @@
 #include <QResizeEvent>
 #include <QMutexLocker>
 #include <QDebug>
+#include <QWindow>
+#include <QGuiApplication>
+#include <QScreen>
 
 #ifdef __APPLE__
 #include <objc/objc.h>
@@ -83,10 +86,24 @@ void VideoPreviewWidget::createDisplay() {
         return;
     }
     
+    // Determine physical size for HiDPI (Retina) displays
+    float device_pixel_ratio = 1.0f;
+    if (windowHandle()) {
+        device_pixel_ratio = windowHandle()->devicePixelRatio();
+    } else if (window() && window()->windowHandle()) {
+        device_pixel_ratio = window()->windowHandle()->devicePixelRatio();
+    } else {
+        QScreen* screen = QGuiApplication::primaryScreen();
+        if (screen) device_pixel_ratio = screen->devicePixelRatio();
+    }
+    int phys_cx = (int)std::lround((double)display_width * (double)device_pixel_ratio);
+    int phys_cy = (int)std::lround((double)display_height * (double)device_pixel_ratio);
+    qDebug() << "VideoPreviewWidget: devicePixelRatio=" << device_pixel_ratio << ", physical size=" << phys_cx << "x" << phys_cy;
+
     // Set up graphics initialization data
     struct gs_init_data init_data = {};
-    init_data.cx = display_width;
-    init_data.cy = display_height;
+    init_data.cx = phys_cx;
+    init_data.cy = phys_cy;
     init_data.num_backbuffers = 2;
     init_data.format = GS_BGRA;
     init_data.zsformat = GS_ZS_NONE;
@@ -199,8 +216,8 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
         
         // Set up transformation matrix with scaling and centering
         gs_matrix_push();
-        gs_matrix_translate3f(offset_x, offset_y, 0.0f);
         gs_matrix_scale3f(scale, scale, 1.0f);
+        gs_matrix_translate3f(offset_x, offset_y, 0.0f);
         
         // Render the source
         obs_source_video_render(source);
@@ -270,8 +287,20 @@ void VideoPreviewWidget::resizeEvent(QResizeEvent* event) {
     
     // Resize the OBS display if it exists
     if (obs_display) {
-        qDebug() << "VideoPreviewWidget: Resizing OBS display to" << display_width << "x" << display_height;
-        obs_display_resize(obs_display, display_width, display_height);
+        // Determine physical size for HiDPI (Retina) displays
+        float device_pixel_ratio = 1.0f;
+        if (windowHandle()) {
+            device_pixel_ratio = windowHandle()->devicePixelRatio();
+        } else if (window() && window()->windowHandle()) {
+            device_pixel_ratio = window()->windowHandle()->devicePixelRatio();
+        } else {
+            QScreen* screen = QGuiApplication::primaryScreen();
+            if (screen) device_pixel_ratio = screen->devicePixelRatio();
+        }
+        int phys_cx = (int)std::lround((double)display_width * (double)device_pixel_ratio);
+        int phys_cy = (int)std::lround((double)display_height * (double)device_pixel_ratio);
+        qDebug() << "VideoPreviewWidget: Resizing OBS display to (physical)" << phys_cx << "x" << phys_cy << ", dpr=" << device_pixel_ratio;
+        obs_display_resize(obs_display, phys_cx, phys_cy);
         
         // Force a refresh after resize
         QTimer::singleShot(10, this, [this]() {
