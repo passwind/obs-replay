@@ -1,5 +1,6 @@
 #include "video-preview-widget.hpp"
 #include "overlay-manager.hpp"
+#include "../stream-monitor-plugin.hpp"
 #include <obs-frontend-api.h>
 #include <QTimer>
 #include <QPainter>
@@ -166,7 +167,7 @@ void VideoPreviewWidget::drawCallback(void* param, uint32_t cx, uint32_t cy) {
 
 void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
     // Get current program source
-    obs_source_t* source = getCurrentProgramSource();
+    obs_source_t* source = program_source;
     if (!source) {
         qDebug() << "VideoPreviewWidget: No program source available";
         return;
@@ -357,6 +358,9 @@ void VideoPreviewWidget::renderOverlays(QPainter* painter) {
 
 obs_source_t* VideoPreviewWidget::getCurrentProgramSource() {
     // Get the current program source from OBS
+    if (StreamMonitorPlugin::isQuitting()) {
+        return nullptr;
+    }
     return obs_frontend_get_current_scene();
 }
 
