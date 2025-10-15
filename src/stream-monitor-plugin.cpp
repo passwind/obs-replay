@@ -89,11 +89,7 @@ void StreamMonitorPlugin::unload() {
     
     if (dock_widget) {
         obs_log(LOG_INFO, "[obs-replay] Dock present at unload, calling shutdown (ptr=%p)", (void*)dock_widget);
-        // Ensure resources are freed synchronously
-        dock_widget->shutdown();
-        obs_log(LOG_INFO, "[obs-replay] Deleting dock_widget after shutdown");
-        delete dock_widget;
-        dock_widget = nullptr;
+        obs_frontend_remove_dock("stream_monitor_dock");
         obs_log(LOG_INFO, "[obs-replay] dock_widget deleted and nulled");
     } else {
         obs_log(LOG_INFO, "[obs-replay] No dock_widget to delete at unload");

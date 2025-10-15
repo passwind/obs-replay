@@ -1,11 +1,14 @@
 #pragma once
 
 #include <QDockWidget>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QPushButton>
-#include <QTimer>
-#include <QLabel>
+
+// Minimize heavy Qt includes: forward-declare widgets and layouts used as pointers
+class QWidget;
+class QVBoxLayout;
+class QHBoxLayout;
+class QPushButton;
+class QTimer;
+class QLabel;
 
 class VideoPreviewWidget;
 class OverlayManager;
