@@ -260,7 +260,12 @@ void VideoPreviewWidget::refreshVideo() {
 }
 
 void VideoPreviewWidget::paintEvent(QPaintEvent* event) {
-    // The OBS display handles rendering, but we can still draw overlays here if needed
+    // Avoid QPainter usage if paint engine is unavailable (e.g., during shutdown or WA_PaintOnScreen)
+    if (!paintEngine()) {
+        return;
+    }
+    
+    // The OBS display handles rendering; we only draw simple placeholders/overlays when safe
     QPainter painter(this);
     
     // Fill background with black in case display isn't ready
@@ -272,7 +277,7 @@ void VideoPreviewWidget::paintEvent(QPaintEvent* event) {
         painter.drawText(rect(), Qt::AlignCenter, "Initializing video display...");
     }
     
-    // Render overlays
+    // Render overlays (no-op if OverlayManager doesn't draw)
     renderOverlays(&painter);
 }
 
