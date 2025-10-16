@@ -27,6 +27,7 @@ VideoPreviewWidget::VideoPreviewWidget(QWidget* parent)
     , obs_display(nullptr)
     , display_created(false)
     , program_source(nullptr)
+    , is_showing_hidden_source(false)
     , display_width(1920)
     , display_height(1080) {
     
@@ -67,6 +68,12 @@ VideoPreviewWidget::~VideoPreviewWidget() {
     
     destroyDisplay();
     
+    // Clean up showing state for hidden sources
+    if (program_source && is_showing_hidden_source) {
+        obs_source_dec_showing(program_source);
+        is_showing_hidden_source = false;
+    }
+    
     if (program_source) {
         obs_source_release(program_source);
         program_source = nullptr;
@@ -78,6 +85,13 @@ void VideoPreviewWidget::shutdown() {
         refresh_timer->stop();
     }
     destroyDisplay();
+    
+    // Clean up showing state for hidden sources
+    if (program_source && is_showing_hidden_source) {
+        obs_source_dec_showing(program_source);
+        is_showing_hidden_source = false;
+    }
+    
     if (program_source) {
         obs_source_release(program_source);
         program_source = nullptr;
@@ -251,7 +265,7 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
             if (item.sourceName.isEmpty() || item.rect.width() <= 0 || item.rect.height() <= 0) {
                 continue;
             }
-            obs_source_t* ov_src = obs_get_source_by_name(item.sourceName.toUtf8().constData());
+            obs_source_t* ov_src = getSourceByNameIncludingHidden(item.sourceName.toUtf8().constData());
             if (!ov_src) {
                 continue;
             }
@@ -430,5 +444,92 @@ void VideoPreviewWidget::updateVideoInfo() {
     if (width > 0 && height > 0) {
         display_width = width;
         display_height = height;
+    }
+}
+
+// Callback data structure for source enumeration
+struct SourceEnumData {
+    const char* target_name;
+    obs_source_t** result;
+};
+
+// Static callback function for obs_enum_sources
+static bool enum_sources_callback(void* param, obs_source_t* source) {
+    SourceEnumData* data = static_cast<SourceEnumData*>(param);
+    
+    const char* source_name = obs_source_get_name(source);
+    if (source_name && strcmp(source_name, data->target_name) == 0) {
+        // Found the source, get reference and store it
+        *(data->result) = obs_source_get_ref(source);
+        return false; // Stop enumeration
+    }
+    return true; // Continue enumeration
+}
+
+struct obs_source* VideoPreviewWidget::getSourceByNameIncludingHidden(const char* name) {
+    if (!name || StreamMonitorPlugin::isQuitting()) {
+        return nullptr;
+    }
+    
+    struct obs_source* found_source = nullptr;
+    
+    // Prepare callback data
+    SourceEnumData callback_data = { name, &found_source };
+    
+    // Enumerate all sources including hidden ones
+    obs_enum_sources(enum_sources_callback, &callback_data);
+    
+    return found_source;
+}
+
+void VideoPreviewWidget::setSourceByName(const char* sourceName) {
+    if (StreamMonitorPlugin::isQuitting()) {
+        return;
+    }
+    
+    // Clean up current source showing state if it's a hidden source
+    if (program_source && is_showing_hidden_source) {
+        obs_source_dec_showing(program_source);
+        is_showing_hidden_source = false;
+    }
+    
+    // Release current source
+    if (program_source) {
+        obs_source_release(program_source);
+        program_source = nullptr;
+    }
+    
+    if (!sourceName) {
+        // If no source name provided, revert to current scene
+        program_source = getCurrentProgramSource();
+        if (program_source) {
+            program_source = obs_source_get_ref(program_source);
+        }
+        return;
+    }
+    
+    // Try to get the source by name (including hidden sources)
+    program_source = getSourceByNameIncludingHidden(sourceName);
+    
+    if (program_source) {
+        // Check if this is a hidden source by comparing with current scene
+        obs_source_t* current_scene = getCurrentProgramSource();
+        bool is_hidden = (current_scene != program_source);
+        
+        if (is_hidden) {
+            // For hidden sources, increment showing state to enable dynamic content
+            obs_source_inc_showing(program_source);
+            is_showing_hidden_source = true;
+            qDebug() << "VideoPreviewWidget: Enabled showing state for hidden source:" << sourceName;
+        }
+        
+        if (current_scene) {
+            obs_source_release(current_scene);
+        }
+        
+        updateVideoInfo();
+        qDebug() << "VideoPreviewWidget: Set source to:" << sourceName << "(hidden:" << is_hidden << ")";
+    } else {
+        qDebug() << "VideoPreviewWidget: Failed to find source:" << sourceName;
     }
 }

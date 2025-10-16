@@ -8,8 +8,9 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
-#include <QLabel>
 #include <QTimer>
+#include <QLabel>
+#include <QComboBox>
 #include <QDateTime>
 
 #include "moc_stream-monitor-dock.cpp"
@@ -78,6 +79,11 @@ void StreamMonitorDock::setupUI() {
     controls_layout->setContentsMargins(0, 0, 0, 0);
     controls_layout->setSpacing(4);
     
+    // Create source selection combo box
+    source_combo = new QComboBox();
+    source_combo->setToolTip("Select source to preview (including hidden sources)");
+    source_combo->setMinimumWidth(150);
+    
     // Create control buttons
     config_button = new QPushButton("Settings");
     config_button->setMaximumWidth(80);
@@ -92,6 +98,7 @@ void StreamMonitorDock::setupUI() {
     status_label->setStyleSheet("QLabel { color: #888; font-size: 11px; }");
     
     // Add controls to layout
+    controls_layout->addWidget(source_combo);
     controls_layout->addWidget(config_button);
     controls_layout->addWidget(refresh_button);
     controls_layout->addStretch();
@@ -107,12 +114,20 @@ void StreamMonitorDock::setupUI() {
     
     // Set minimum size
     setMinimumSize(320, 240);
+    
+    // Initialize source list
+    updateSourceList();
 }
 
 void StreamMonitorDock::setupConnections() {
     connect(config_button, &QPushButton::clicked, this, &StreamMonitorDock::onConfigButtonClicked);
-    connect(refresh_button, &QPushButton::clicked, video_widget, &VideoPreviewWidget::refreshVideo);
+    connect(refresh_button, &QPushButton::clicked, [this]() {
+        updateSourceList();
+        video_widget->refreshVideo();
+    });
     connect(status_timer, &QTimer::timeout, this, &StreamMonitorDock::updateStreamStatus);
+    connect(source_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), 
+            this, &StreamMonitorDock::onSourceSelectionChanged);
     
     // Connect overlay manager changes to video widget updates
     connect(overlay_manager, &OverlayManager::overlaysChanged,
@@ -183,4 +198,94 @@ void StreamMonitorDock::updateStatusDisplay() {
     }
     
     status_label->setText(status_text);
+}
+
+void StreamMonitorDock::updateSourceList() {
+    if (!source_combo) return;
+    
+    // Clear existing items
+    source_combo->clear();
+    
+    // Add default option for current scene
+    source_combo->addItem("Current Scene", QString(""));
+    
+    // Enumerate all sources (including hidden ones)
+    auto enum_sources = [](void* param, obs_source_t* source) -> bool {
+        QComboBox* combo = static_cast<QComboBox*>(param);
+        const char* name = obs_source_get_name(source);
+        const char* id = obs_source_get_id(source);
+        
+        if (!name || !id) {
+            return true; // Continue enumeration
+        }
+        
+        // Skip scene sources but include all other types
+        if (strcmp(id, "scene") == 0) {
+            return true; // Continue enumeration
+        }
+        
+        // Add source to combo box
+        QString source_name = QString::fromUtf8(name);
+        QString source_id = QString::fromUtf8(id);
+        QString display_text = QString("%1 (%2)").arg(source_name, source_id);
+        
+        combo->addItem(display_text, source_name);
+        return true; // Continue enumeration
+    };
+    
+    obs_enum_sources(enum_sources, source_combo);
+    
+    // Also try to enumerate sources from current scene
+    obs_source_t* current_scene = obs_frontend_get_current_scene();
+    if (current_scene) {
+        obs_scene_t* scene = obs_scene_from_source(current_scene);
+        if (scene) {
+            auto enum_scene_items = [](obs_scene_t* /*scene*/, obs_sceneitem_t* item, void* param) -> bool {
+                QComboBox* combo = static_cast<QComboBox*>(param);
+                obs_source_t* source = obs_sceneitem_get_source(item);
+                
+                if (source) {
+                    const char* name = obs_source_get_name(source);
+                    const char* id = obs_source_get_id(source);
+                    
+                    if (name && id) {
+                        QString source_name = QString::fromUtf8(name);
+                        QString source_id = QString::fromUtf8(id);
+                        QString display_text = QString("%1 (%2)").arg(source_name, source_id);
+                        
+                        // Check if already added to avoid duplicates
+                        bool already_exists = false;
+                        for (int i = 0; i < combo->count(); ++i) {
+                            if (combo->itemData(i).toString() == source_name) {
+                                already_exists = true;
+                                break;
+                            }
+                        }
+                        
+                        if (!already_exists) {
+                            combo->addItem(display_text, source_name);
+                        }
+                    }
+                }
+                return true; // Continue enumeration
+            };
+            
+            obs_scene_enum_items(scene, enum_scene_items, source_combo);
+        }
+        obs_source_release(current_scene);
+    }
+}
+
+void StreamMonitorDock::onSourceSelectionChanged() {
+    if (!source_combo || !video_widget) return;
+    
+    QString selected_source = source_combo->currentData().toString();
+    
+    if (selected_source.isEmpty()) {
+        // Switch back to current scene
+        video_widget->refreshVideo();
+    } else {
+        // Set specific source by name
+        video_widget->setSourceByName(selected_source.toUtf8().constData());
+    }
 }

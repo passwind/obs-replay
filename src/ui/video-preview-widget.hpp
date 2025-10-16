@@ -19,6 +19,7 @@ public:
     void setOverlayManager(OverlayManager* manager);
     void setRefreshRate(int fps);
     void refreshVideo();
+    void setSourceByName(const char* sourceName);  // Set specific source by name (including hidden)
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -37,6 +38,7 @@ private:
     
     // Helper functions
     struct obs_source* getCurrentProgramSource();
+    struct obs_source* getSourceByNameIncludingHidden(const char* name);
     void updateVideoInfo();
     void renderOverlays(QPainter* painter);
 
@@ -51,6 +53,7 @@ private:
     
     // Video source
     struct obs_source* program_source;
+    bool is_showing_hidden_source;  // Track if we're showing a hidden source
     
     // Display properties
     uint32_t display_width;

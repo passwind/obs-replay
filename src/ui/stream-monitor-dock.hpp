@@ -9,6 +9,7 @@ class QHBoxLayout;
 class QPushButton;
 class QTimer;
 class QLabel;
+class QComboBox;
 
 class VideoPreviewWidget;
 class OverlayManager;
@@ -30,6 +31,7 @@ private slots:
     void onConfigButtonClicked();
     void onRefreshTimer();
     void updateStreamStatus();
+    void onSourceSelectionChanged();
     
 private:
     VideoPreviewWidget* video_widget;
@@ -43,10 +45,12 @@ private:
     QPushButton* config_button;
     QPushButton* refresh_button;
     QLabel* status_label;
+    QComboBox* source_combo;
     
     QTimer* status_timer;
     
     void setupUI();
     void setupConnections();
+    void updateSourceList();
     void updateStatusDisplay();
 };
