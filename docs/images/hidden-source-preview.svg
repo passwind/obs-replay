@@ -1,0 +1,128 @@
+<svg width="800" height="500" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#2c3e50;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#34495e;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="hidden" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e74c3c;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#c0392b;stop-opacity:0.8" />
+    </linearGradient>
+    <linearGradient id="active" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#27ae60;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#2ecc71;stop-opacity:0.8" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="800" height="500" fill="url(#bg)"/>
+  
+  <!-- Title -->
+  <text x="400" y="30" fill="white" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">Hidden Source Dynamic Content Preview</text>
+  
+  <!-- Left Panel - Sources List -->
+  <rect x="20" y="60" width="250" height="420" fill="#34495e" stroke="#2c3e50" stroke-width="2" rx="8"/>
+  <text x="30" y="85" fill="white" font-family="Arial, sans-serif" font-size="16" font-weight="bold">Sources</text>
+  
+  <!-- Source Items -->
+  <rect x="30" y="100" width="230" height="30" fill="url(#active)" rx="4"/>
+  <text x="40" y="120" fill="white" font-family="Arial, sans-serif" font-size="12">👁 Game Capture (Visible)</text>
+  
+  <rect x="30" y="140" width="230" height="30" fill="url(#hidden)" rx="4"/>
+  <text x="40" y="160" fill="white" font-family="Arial, sans-serif" font-size="12">🚫 Webcam (Hidden)</text>
+  
+  <rect x="30" y="180" width="230" height="30" fill="url(#hidden)" rx="4"/>
+  <text x="40" y="200" fill="white" font-family="Arial, sans-serif" font-size="12">🚫 Browser Source (Hidden)</text>
+  
+  <rect x="30" y="220" width="230" height="30" fill="url(#active)" rx="4"/>
+  <text x="40" y="240" fill="white" font-family="Arial, sans-serif" font-size="12">👁 Media Source (Visible)</text>
+  
+  <rect x="30" y="260" width="230" height="30" fill="url(#hidden)" rx="4"/>
+  <text x="40" y="280" fill="white" font-family="Arial, sans-serif" font-size="12">🚫 Video File (Hidden)</text>
+  
+  <!-- Selection Indicator -->
+  <rect x="25" y="175" width="240" height="40" fill="none" stroke="#f39c12" stroke-width="3" rx="4"/>
+  <text x="30" y="320" fill="#f39c12" font-family="Arial, sans-serif" font-size="11">← Selected for Preview</text>
+  
+  <!-- Right Panel - Stream Monitor -->
+  <rect x="300" y="60" width="480" height="420" fill="#ecf0f1" stroke="#bdc3c7" stroke-width="2" rx="8"/>
+  
+  <!-- Monitor Header -->
+  <rect x="300" y="60" width="480" height="40" fill="#3498db" rx="8"/>
+  <text x="320" y="85" fill="white" font-family="Arial, sans-serif" font-size="16" font-weight="bold">Stream Monitor - Hidden Source Preview</text>
+  
+  <!-- Source Selection Dropdown -->
+  <rect x="320" y="120" width="200" height="30" fill="white" stroke="#bdc3c7" stroke-width="1" rx="4"/>
+  <text x="330" y="140" fill="#2c3e50" font-family="Arial, sans-serif" font-size="12">Browser Source (web_source) ▼</text>
+  
+  <!-- Status Indicators -->
+  <rect x="540" y="120" width="80" height="30" fill="#e74c3c" stroke="#c0392b" stroke-width="1" rx="4"/>
+  <text x="550" y="140" fill="white" font-family="Arial, sans-serif" font-size="11" font-weight="bold">HIDDEN</text>
+  
+  <rect x="640" y="120" width="80" height="30" fill="#27ae60" stroke="#2ecc71" stroke-width="1" rx="4"/>
+  <text x="655" y="140" fill="white" font-family="Arial, sans-serif" font-size="11" font-weight="bold">LIVE</text>
+  
+  <!-- Preview Area -->
+  <rect x="320" y="170" width="440" height="280" fill="#1a1a1a" stroke="#333" stroke-width="2" rx="4"/>
+  
+  <!-- Simulated Web Content (Dynamic) -->
+  <rect x="330" y="180" width="420" height="260" fill="#9b59b6" opacity="0.3"/>
+  
+  <!-- Web Page Elements -->
+  <rect x="340" y="190" width="400" height="40" fill="#3498db" opacity="0.8"/>
+  <text x="350" y="215" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Dynamic Web Content</text>
+  
+  <!-- Animated Elements -->
+  <circle cx="380" cy="280" r="20" fill="#e74c3c" opacity="0.9">
+    <animate attributeName="r" values="20;25;20" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  
+  <rect x="420" y="260" width="60" height="40" fill="#f39c12" opacity="0.8">
+    <animate attributeName="width" values="60;80;60" dur="1.5s" repeatCount="indefinite"/>
+  </rect>
+  
+  <text x="500" y="285" fill="white" font-family="Arial, sans-serif" font-size="12">Live Updates!</text>
+  
+  <!-- Progress Bar (simulating video/animation) -->
+  <rect x="340" y="350" width="400" height="8" fill="#34495e" rx="4"/>
+  <rect x="340" y="350" width="240" height="8" fill="#e74c3c" rx="4">
+    <animate attributeName="width" values="0;400;0" dur="3s" repeatCount="indefinite"/>
+  </rect>
+  
+  <!-- Timestamp -->
+  <text x="340" y="380" fill="#7f8c8d" font-family="Arial, sans-serif" font-size="10">Last Update: 2024-12-19 14:30:25</text>
+  
+  <!-- Control Buttons -->
+  <rect x="320" y="460" width="60" height="25" fill="#27ae60" stroke="#2ecc71" stroke-width="1" rx="2"/>
+  <text x="330" y="477" fill="white" font-family="Arial, sans-serif" font-size="10">Refresh</text>
+  
+  <rect x="390" y="460" width="60" height="25" fill="#3498db" stroke="#2980b9" stroke-width="1" rx="2"/>
+  <text x="405" y="477" fill="white" font-family="Arial, sans-serif" font-size="10">Settings</text>
+  
+  <!-- Feature Callouts -->
+  <circle cx="580" cy="135" r="3" fill="#e74c3c"/>
+  <line x1="583" y1="135" x2="650" y2="100" stroke="#e74c3c" stroke-width="2"/>
+  <text x="655" y="95" fill="#e74c3c" font-family="Arial, sans-serif" font-size="11" font-weight="bold">Hidden Source</text>
+  <text x="655" y="108" fill="#e74c3c" font-family="Arial, sans-serif" font-size="10">Still renders dynamic content</text>
+  
+  <circle cx="540" cy="300" r="3" fill="#f39c12"/>
+  <line x1="543" y1="300" x2="600" y2="350" stroke="#f39c12" stroke-width="2"/>
+  <text x="605" y="355" fill="#f39c12" font-family="Arial, sans-serif" font-size="11" font-weight="bold">Dynamic Content</text>
+  <text x="605" y="368" fill="#f39c12" font-family="Arial, sans-serif" font-size="10">Real-time updates preserved</text>
+  
+  <!-- Legend -->
+  <rect x="20" y="350" width="250" height="120" fill="#2c3e50" stroke="#34495e" stroke-width="1" rx="4"/>
+  <text x="30" y="370" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Key Features:</text>
+  
+  <circle cx="35" cy="385" r="3" fill="#27ae60"/>
+  <text x="45" y="390" fill="white" font-family="Arial, sans-serif" font-size="11">Preview hidden sources</text>
+  
+  <circle cx="35" cy="405" r="3" fill="#3498db"/>
+  <text x="45" y="410" fill="white" font-family="Arial, sans-serif" font-size="11">Dynamic content updates</text>
+  
+  <circle cx="35" cy="425" r="3" fill="#f39c12"/>
+  <text x="45" y="430" fill="white" font-family="Arial, sans-serif" font-size="11">Memory efficient rendering</text>
+  
+  <circle cx="35" cy="445" r="3" fill="#e74c3c"/>
+  <text x="45" y="450" fill="white" font-family="Arial, sans-serif" font-size="11">No impact on main stream</text>
+</svg>
