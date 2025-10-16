@@ -32,8 +32,8 @@ VideoPreviewWidget::VideoPreviewWidget(QWidget* parent)
     
     qDebug() << "VideoPreviewWidget: Constructor called";
     
-    // Set up refresh timer for source updates
-    refresh_timer->setInterval(100); // Check for source changes every 100ms
+    // Set up refresh timer for source updates and dynamic content
+    refresh_timer->setInterval(33); // Refresh at ~30 FPS for smooth dynamic content updates
     connect(refresh_timer, &QTimer::timeout, this, &VideoPreviewWidget::refreshVideo);
     refresh_timer->start();
     
@@ -241,6 +241,38 @@ void VideoPreviewWidget::renderScene(uint32_t cx, uint32_t cy) {
         gs_matrix_pop();
     }
     
+    // Render source overlays (e.g., browser source) on top
+    if (overlay_manager) {
+        const QList<OverlayManager::OverlayItem> overlays = overlay_manager->getOverlayList();
+        for (const auto& item : overlays) {
+            if (!item.visible || item.type != OverlayManager::OverlayType::Source) {
+                continue;
+            }
+            if (item.sourceName.isEmpty() || item.rect.width() <= 0 || item.rect.height() <= 0) {
+                continue;
+            }
+            obs_source_t* ov_src = obs_get_source_by_name(item.sourceName.toUtf8().constData());
+            if (!ov_src) {
+                continue;
+            }
+            uint32_t ov_w = obs_source_get_width(ov_src);
+            uint32_t ov_h = obs_source_get_height(ov_src);
+            if (ov_w == 0 || ov_h == 0) {
+                obs_source_release(ov_src);
+                continue;
+            }
+            // Set transform: place at rect and scale to fit
+            float sx = (float)item.rect.width() / (float)ov_w;
+            float sy = (float)item.rect.height() / (float)ov_h;
+            gs_matrix_push();
+            gs_matrix_translate3f((float)item.rect.x(), (float)item.rect.y(), 0.0f);
+            gs_matrix_scale3f(sx, sy, 1.0f);
+            obs_source_video_render(ov_src);
+            gs_matrix_pop();
+            obs_source_release(ov_src);
+        }
+    }
+    
     gs_projection_pop();
     gs_viewport_pop();
 }
@@ -273,6 +305,12 @@ void VideoPreviewWidget::refreshVideo() {
     }
     
     updateVideoInfo();
+    
+    // Force refresh the OBS display to ensure dynamic content (animations, videos, web pages) updates
+    if (obs_display) {
+        // Use a more efficient method to trigger display refresh
+        obs_display_set_background_color(obs_display, 0x000000);
+    }
 }
 
 void VideoPreviewWidget::paintEvent(QPaintEvent* event) {

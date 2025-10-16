@@ -1,8 +1,8 @@
 #include "overlay-manager.hpp"
 #include <obs-frontend-api.h>
 #include <util/config-file.h>
-#include <QPainter>
-#include <QFontMetrics>
+#include <QtGui/QPainter>
+#include <QtGui/QFontMetrics>
 #include "stream-monitor-plugin.hpp"
 
 #include "moc_overlay-manager.cpp"
@@ -57,7 +57,11 @@ void OverlayManager::renderOverlays(QPainter* painter, const QSize& targetSize) 
     painter->setRenderHint(QPainter::TextAntialiasing, true);
     
     for (const auto& overlay : overlays) {
-        if (!overlay.visible || overlay.content.isEmpty()) {
+        if (!overlay.visible) {
+            continue;
+        }
+        // Only draw text overlays via QPainter here; source overlays are rendered in OBS pipeline
+        if (overlay.type != OverlayType::Text) {
             continue;
         }
         
@@ -96,16 +100,32 @@ void OverlayManager::loadConfig() {
         
         OverlayItem item;
         item.id = config_get_string(config, section.toUtf8().constData(), "id");
-        item.content = config_get_string(config, section.toUtf8().constData(), "content");
-        item.position.setX(config_get_int(config, section.toUtf8().constData(), "position_x"));
-        item.position.setY(config_get_int(config, section.toUtf8().constData(), "position_y"));
-        item.fontSize = config_get_int(config, section.toUtf8().constData(), "font_size");
+        // Type: default to text
+        QString typeStr = config_get_string(config, section.toUtf8().constData(), "type");
+        if (typeStr.compare("source", Qt::CaseInsensitive) == 0) {
+            item.type = OverlayType::Source;
+        } else {
+            item.type = OverlayType::Text;
+        }
         item.visible = config_get_bool(config, section.toUtf8().constData(), "visible");
-        
-        // Parse color from hex string
-        QString colorStr = config_get_string(config, section.toUtf8().constData(), "color");
-        if (!colorStr.isEmpty()) {
-            item.color = QColor(colorStr);
+
+        if (item.type == OverlayType::Text) {
+            item.content = config_get_string(config, section.toUtf8().constData(), "content");
+            item.position.setX(config_get_int(config, section.toUtf8().constData(), "position_x"));
+            item.position.setY(config_get_int(config, section.toUtf8().constData(), "position_y"));
+            item.fontSize = config_get_int(config, section.toUtf8().constData(), "font_size");
+            // Parse color from hex string
+            QString colorStr = config_get_string(config, section.toUtf8().constData(), "color");
+            if (!colorStr.isEmpty()) {
+                item.color = QColor(colorStr);
+            }
+        } else {
+            item.sourceName = config_get_string(config, section.toUtf8().constData(), "source_name");
+            int x = (int)config_get_int(config, section.toUtf8().constData(), "rect_x");
+            int y = (int)config_get_int(config, section.toUtf8().constData(), "rect_y");
+            int w = (int)config_get_int(config, section.toUtf8().constData(), "rect_w");
+            int h = (int)config_get_int(config, section.toUtf8().constData(), "rect_h");
+            item.rect = QRect(x, y, w, h);
         }
         
         if (!item.id.isEmpty()) {
@@ -126,12 +146,23 @@ void OverlayManager::saveConfig() {
         QString section = QString("stream_monitor_overlay_%1").arg(index);
         
         config_set_string(config, section.toUtf8().constData(), "id", overlay.id.toUtf8().constData());
-        config_set_string(config, section.toUtf8().constData(), "content", overlay.content.toUtf8().constData());
-        config_set_int(config, section.toUtf8().constData(), "position_x", overlay.position.x());
-        config_set_int(config, section.toUtf8().constData(), "position_y", overlay.position.y());
-        config_set_int(config, section.toUtf8().constData(), "font_size", overlay.fontSize);
         config_set_bool(config, section.toUtf8().constData(), "visible", overlay.visible);
-        config_set_string(config, section.toUtf8().constData(), "color", overlay.color.name().toUtf8().constData());
+        // Type
+        const char* typeStr = overlay.type == OverlayType::Source ? "source" : "text";
+        config_set_string(config, section.toUtf8().constData(), "type", typeStr);
+        if (overlay.type == OverlayType::Text) {
+            config_set_string(config, section.toUtf8().constData(), "content", overlay.content.toUtf8().constData());
+            config_set_int(config, section.toUtf8().constData(), "position_x", overlay.position.x());
+            config_set_int(config, section.toUtf8().constData(), "position_y", overlay.position.y());
+            config_set_int(config, section.toUtf8().constData(), "font_size", overlay.fontSize);
+            config_set_string(config, section.toUtf8().constData(), "color", overlay.color.name().toUtf8().constData());
+        } else {
+            config_set_string(config, section.toUtf8().constData(), "source_name", overlay.sourceName.toUtf8().constData());
+            config_set_int(config, section.toUtf8().constData(), "rect_x", overlay.rect.x());
+            config_set_int(config, section.toUtf8().constData(), "rect_y", overlay.rect.y());
+            config_set_int(config, section.toUtf8().constData(), "rect_w", overlay.rect.width());
+            config_set_int(config, section.toUtf8().constData(), "rect_h", overlay.rect.height());
+        }
         
         index++;
     }
@@ -166,4 +197,8 @@ QFont OverlayManager::getFontForOverlay(const OverlayItem& item) const {
     font.setPointSize(item.fontSize);
     font.setBold(true);
     return font;
+}
+
+QList<OverlayManager::OverlayItem> OverlayManager::getOverlayList() const {
+    return overlays.values();
 }

@@ -1,31 +1,41 @@
 #pragma once
 
-#include <QObject>
-#include <QMap>
-#include <QString>
-#include <QPoint>
-#include <QColor>
-#include <QFont>
-#include <QSize>
-#include <QPainter>
+#include <QtCore/QObject>
+#include <QtCore/QMap>
+#include <QtCore/QString>
+#include <QtCore/QPoint>
+#include <QtCore/QSize>
+#include <QtCore/QRect>
+#include <QtGui/QColor>
+#include <QtGui/QFont>
 
 /**
  * Manages overlay items that can be rendered on top of video content
  * Handles configuration, positioning, and rendering of text overlays
  */
+class QPainter;
+
 class OverlayManager : public QObject {
     Q_OBJECT
     
 public:
+    enum class OverlayType { Text, Source };
+
     struct OverlayItem {
         QString id;
+        OverlayType type = OverlayType::Text;
+        // Text overlay fields
         QString content;
         QPoint position;
         QColor color;
         int fontSize;
+        // Source overlay fields
+        QString sourceName;
+        QRect rect;  // x, y, width, height
+        // Common
         bool visible;
         
-        OverlayItem() : position(10, 10), color(Qt::white), fontSize(16), visible(true) {}
+        OverlayItem() : type(OverlayType::Text), position(10, 10), color(Qt::white), fontSize(16), rect(0,0,0,0), visible(true) {}
     };
     
     explicit OverlayManager(QObject* parent = nullptr);
@@ -37,6 +47,7 @@ public:
     void updateOverlay(const QString& id, const OverlayItem& item);
     OverlayItem getOverlay(const QString& id) const;
     QStringList getOverlayIds() const;
+    QList<OverlayItem> getOverlayList() const;
     
     // Rendering
     void renderOverlays(QPainter* painter, const QSize& targetSize);

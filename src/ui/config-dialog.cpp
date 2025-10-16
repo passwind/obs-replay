@@ -1,15 +1,19 @@
 #include "config-dialog.hpp"
 #include "overlay-manager.hpp"
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QFormLayout>
-#include <QGroupBox>
-#include <QLabel>
-#include <QMessageBox>
-#include <QColorDialog>
-#include <QInputDialog>
-
-#include "moc_config-dialog.cpp"
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QVBoxLayout>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QFormLayout>
+#include <QtWidgets/QGroupBox>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QColorDialog>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QComboBox>
 
 ConfigDialog::ConfigDialog(OverlayManager* manager, QWidget* parent)
     : QDialog(parent)
@@ -59,6 +63,12 @@ void ConfigDialog::setupUI() {
     id_edit->setReadOnly(true);
     details_layout->addRow("ID:", id_edit);
     
+    // Type selection
+    type_combo = new QComboBox();
+    type_combo->addItem("Text");
+    type_combo->addItem("Source");
+    details_layout->addRow("Type:", type_combo);
+
     content_edit = new QLineEdit();
     details_layout->addRow("Content:", content_edit);
     
@@ -83,6 +93,23 @@ void ConfigDialog::setupUI() {
     visible_checkbox = new QCheckBox();
     visible_checkbox->setChecked(true);
     details_layout->addRow("Visible:", visible_checkbox);
+
+    // Source overlay fields
+    source_name_edit = new QLineEdit();
+    details_layout->addRow("Source Name:", source_name_edit);
+
+    rect_x_spin = new QSpinBox();
+    rect_y_spin = new QSpinBox();
+    rect_w_spin = new QSpinBox();
+    rect_h_spin = new QSpinBox();
+    rect_x_spin->setRange(-9999, 9999);
+    rect_y_spin->setRange(-9999, 9999);
+    rect_w_spin->setRange(0, 9999);
+    rect_h_spin->setRange(0, 9999);
+    details_layout->addRow("Rect X:", rect_x_spin);
+    details_layout->addRow("Rect Y:", rect_y_spin);
+    details_layout->addRow("Rect W:", rect_w_spin);
+    details_layout->addRow("Rect H:", rect_h_spin);
     
     content_layout->addWidget(details_group);
     main_layout->addLayout(content_layout);
@@ -109,12 +136,18 @@ void ConfigDialog::setupConnections() {
     connect(remove_button, &QPushButton::clicked, this, &ConfigDialog::onRemoveOverlay);
     connect(overlay_list, &QListWidget::currentTextChanged, this, &ConfigDialog::onOverlaySelectionChanged);
     
+    connect(type_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ConfigDialog::onOverlayDataChanged);
     connect(content_edit, &QLineEdit::textChanged, this, &ConfigDialog::onOverlayDataChanged);
     connect(position_x_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
     connect(position_y_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
     connect(font_size_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
     connect(visible_checkbox, &QCheckBox::toggled, this, &ConfigDialog::onOverlayDataChanged);
     connect(color_button, &QPushButton::clicked, this, &ConfigDialog::onColorButtonClicked);
+    connect(source_name_edit, &QLineEdit::textChanged, this, &ConfigDialog::onOverlayDataChanged);
+    connect(rect_x_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
+    connect(rect_y_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
+    connect(rect_w_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
+    connect(rect_h_spin, QOverload<int>::of(&QSpinBox::valueChanged), this, &ConfigDialog::onOverlayDataChanged);
     
     connect(apply_button, &QPushButton::clicked, this, &ConfigDialog::onApplyChanges);
     connect(reset_button, &QPushButton::clicked, this, &ConfigDialog::onResetToDefaults);
@@ -133,6 +166,7 @@ void ConfigDialog::onAddOverlay() {
         
         OverlayManager::OverlayItem item;
         item.id = id;
+        item.type = OverlayManager::OverlayType::Text;
         item.content = "New Overlay";
         item.position = QPoint(10, 10);
         item.color = Qt::white;
@@ -237,12 +271,22 @@ void ConfigDialog::updateOverlayDetails() {
     OverlayManager::OverlayItem item = overlay_manager->getOverlay(current_overlay_id);
     
     id_edit->setText(item.id);
-    content_edit->setText(item.content);
-    position_x_spin->setValue(item.position.x());
-    position_y_spin->setValue(item.position.y());
-    font_size_spin->setValue(item.fontSize);
+    if (item.type == OverlayManager::OverlayType::Text) {
+        type_combo->setCurrentIndex(0);
+        content_edit->setText(item.content);
+        position_x_spin->setValue(item.position.x());
+        position_y_spin->setValue(item.position.y());
+        font_size_spin->setValue(item.fontSize);
+        current_color = item.color;
+    } else {
+        type_combo->setCurrentIndex(1);
+        source_name_edit->setText(item.sourceName);
+        rect_x_spin->setValue(item.rect.x());
+        rect_y_spin->setValue(item.rect.y());
+        rect_w_spin->setValue(item.rect.width());
+        rect_h_spin->setValue(item.rect.height());
+    }
     visible_checkbox->setChecked(item.visible);
-    current_color = item.color;
     updateColorButton();
     
     // Enable details group
@@ -256,21 +300,38 @@ void ConfigDialog::applyOverlayChanges() {
     
     OverlayManager::OverlayItem item;
     item.id = current_overlay_id;
-    item.content = content_edit->text();
-    item.position = QPoint(position_x_spin->value(), position_y_spin->value());
-    item.fontSize = font_size_spin->value();
     item.visible = visible_checkbox->isChecked();
-    item.color = current_color;
+    if (type_combo->currentIndex() == 1) {
+        // Source overlay
+        item.type = OverlayManager::OverlayType::Source;
+        item.sourceName = source_name_edit->text();
+        item.rect = QRect(rect_x_spin->value(), rect_y_spin->value(), rect_w_spin->value(), rect_h_spin->value());
+    } else {
+        // Text overlay
+        item.type = OverlayManager::OverlayType::Text;
+        item.content = content_edit->text();
+        item.position = QPoint(position_x_spin->value(), position_y_spin->value());
+        item.fontSize = font_size_spin->value();
+        item.color = current_color;
+    }
     
     overlay_manager->updateOverlay(current_overlay_id, item);
+
+    // Removed URL application for Browser Source per request
 }
 
 void ConfigDialog::clearOverlayDetails() {
     current_overlay_id.clear();
     id_edit->clear();
     content_edit->clear();
+    source_name_edit->clear();
+    
     position_x_spin->setValue(0);
     position_y_spin->setValue(0);
+    rect_x_spin->setValue(0);
+    rect_y_spin->setValue(0);
+    rect_w_spin->setValue(0);
+    rect_h_spin->setValue(0);
     font_size_spin->setValue(16);
     visible_checkbox->setChecked(true);
     current_color = Qt::white;

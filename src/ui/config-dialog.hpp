@@ -1,16 +1,20 @@
 #pragma once
 
-#include <QDialog>
-#include <QListWidget>
-#include <QLineEdit>
-#include <QSpinBox>
-#include <QPushButton>
-#include <QCheckBox>
-#include <QColorDialog>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QFormLayout>
-#include <QGroupBox>
+#include <QtWidgets/QDialog>
+#include <QtGui/QColor>
+#include <QtCore/QString>
+
+// Forward declarations to avoid heavy includes in header
+class QListWidget;
+class QLineEdit;
+class QSpinBox;
+class QPushButton;
+class QCheckBox;
+class QComboBox;
+class QVBoxLayout;
+class QHBoxLayout;
+class QFormLayout;
+class QGroupBox;
 
 class OverlayManager;
 
@@ -41,6 +45,13 @@ private:
     QListWidget* overlay_list;
     QLineEdit* id_edit;
     QLineEdit* content_edit;
+    // Type and source fields
+    class QComboBox* type_combo;
+    QLineEdit* source_name_edit;
+    QSpinBox* rect_x_spin;
+    QSpinBox* rect_y_spin;
+    QSpinBox* rect_w_spin;
+    QSpinBox* rect_h_spin;
     QSpinBox* position_x_spin;
     QSpinBox* position_y_spin;
     QSpinBox* font_size_spin;
